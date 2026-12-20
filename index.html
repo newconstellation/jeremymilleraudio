@@ -237,6 +237,26 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .app-shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top left; transition: transform 0.5s var(--ease); }
 .app-play { position: absolute; left: 12px; bottom: 12px; padding: 6px 10px; border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 4px; background: rgba(7, 9, 12, 0.78); font: 500 11px/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink); }
 @media (hover: hover) { .app-shot:hover img { transform: scale(1.03); } .app-shot:hover .app-play { border-color: var(--accent); color: var(--accent); } }
+.sw-head { display: block; margin-bottom: clamp(28px, 4vw, 44px); }
+.sw-suite { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: clamp(28px, 5vw, 64px); align-items: center; margin-bottom: clamp(36px, 5vw, 60px); padding: clamp(20px, 3vw, 36px); border: 1px solid var(--line); border-radius: 12px; background: radial-gradient(120% 90% at 0% 0%, #121a26 0%, var(--surface) 60%); }
+.sw-flyer { display: block; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 30px 70px -40px rgba(0,0,0,0.9); }
+.sw-flyer img { display: block; width: 100%; height: auto; transition: transform 0.5s var(--ease); }
+@media (hover: hover) { .sw-flyer:hover img { transform: scale(1.015); } }
+.sw-suite-text h3 { font-size: clamp(1.8rem, 3.2vw, 2.6rem); font-weight: 800; font-stretch: 110%; line-height: 1.05; }
+.sw-suite-text > p { margin: 14px 0 0; color: #cfd6dd; }
+.sw-chain { list-style: none; margin: 22px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.sw-chain li { padding: 12px 14px; border: 1px solid var(--line); border-radius: 6px; color: var(--muted); font-size: 0.92rem; }
+.sw-chain span { display: block; font: 500 11px/1.4 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); }
+.sw-chain b { display: block; margin: 4px 0 2px; color: var(--ink); font-size: 1.1rem; font-weight: 700; }
+.sw-formats { font: 500 12px/1.6 var(--mono); letter-spacing: 0.06em; color: var(--muted) !important; }
+.sw-suite-text .cta { margin-top: 20px; }
+.app-feature { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+.app-feature .app-shot { border-bottom: 0; border-right: 1px solid var(--line); aspect-ratio: auto; height: 100%; min-height: 280px; }
+.app-feature .app-body { padding: clamp(22px, 3vw, 36px); justify-content: center; }
+.app-feature h3 { font-size: 2rem; }
+.app-feature p { font-size: 1.02rem; }
+@media (max-width: 900px) { .sw-suite, .app-feature { grid-template-columns: 1fr; } .app-feature .app-shot { border-right: 0; border-bottom: 1px solid var(--line); aspect-ratio: 16 / 9; height: auto; min-height: 0; } }
+@media (max-width: 520px) { .sw-chain { grid-template-columns: 1fr; } }
 .app-body { display: flex; flex-direction: column; flex: 1; gap: 10px; padding: 22px 24px 24px; }
 .app h3 { font-size: 1.35rem; font-weight: 750; font-stretch: 106%; }
 .app-wide h3 { font-size: 1.6rem; }
@@ -295,11 +315,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .tri img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s var(--ease); }
 @media (hover: hover) { .tri figure:hover img { transform: scale(1.03); } }
 @media (max-width: 760px) { .tri { grid-template-columns: 1fr 1fr; height: auto; } .tri figure { aspect-ratio: 3 / 4; } }
-.sw-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 64px); align-items: end; margin-bottom: clamp(32px, 5vw, 56px); }
 .sw-head .head { margin-bottom: 0; }
-.sw-rack { margin: 0; overflow: hidden; border-radius: 8px; border: 1px solid var(--line); background: #000; }
-.sw-rack img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; object-position: 50% 30%; }
-@media (max-width: 900px) { .sw-head { grid-template-columns: 1fr; } }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
@@ -583,9 +599,65 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
           <p>Tools Jeremy builds to solve problems he meets on live shows and in the studio.</p>
           <div class="cta" style="margin-top:22px"><a class="btn btn-primary" href="/software/">Watch the demos <span class="arr" aria-hidden="true">&rarr;</span></a></div>
         </div>
-        <figure class="sw-rack"><img src="photos/rack.jpg" width="1400" height="1123" loading="lazy" decoding="async" alt="A rack lit in the dark with a Fourier Audio transform.engine, a Metric Halo interface and a Waves MaxxBCL"></figure>
+        
+      </div>
+      <div class="sw-suite">
+        <a class="sw-flyer" href="/software/media/spectra-flyer-full.jpg" aria-label="Open the Spectra mastering suite flyer full size"><img src="/software/media/spectra-flyer.jpg" width="1100" height="1424" loading="lazy" decoding="async" alt="Flyer for the Spectra mastering suite: Harmoniq, Transmorphiq, Dynamiq and Apexiq, four plugins for tone, transients, dynamics and loudness"></a>
+        <div class="sw-suite-text">
+          <p class="eyebrow">New · plugins</p>
+          <h3>The Spectra mastering suite</h3>
+          <p>Four plugins, one sound. Tone, transients, dynamics and loudness, built to work alone or as one mastering chain, with the same panel language, Mid/Side throughout, and Tape, Tube, Iron and Clip characters that mean the same thing in every plugin.</p>
+          <ol class="sw-chain">
+            <li><span>01 · Tone</span><b>Harmoniq</b>Parallel tone engine</li>
+            <li><span>02 · Transients</span><b>Transmorphiq</b>Transient shaper and saturator</li>
+            <li><span>03 · Dynamics</span><b>Dynamiq</b>Two-stage mastering compressor</li>
+            <li><span>04 · Loudness</span><b>Apexiq</b>Mastering limiter</li>
+          </ol>
+          <p class="sw-formats">AU · VST3 · macOS, Apple silicon and Intel. AAX and Windows to follow.</p>
+          <div class="cta"><a class="btn btn-primary" href="/software/media/spectra-flyer-full.jpg">View the flyer</a><a class="btn" href="/software/#spectra-harmoniq">Hear the Harmoniq promo</a></div>
+        </div>
       </div>
       <div class="apps">
+        <article class="app app-wide">
+          <a class="app-shot" href="/software/#spectra-harmoniq" aria-label="Watch the Spectra | Harmoniq promo"><img src="/software/media/card-spectra-harmoniq.jpg" alt="" width="1000" height="563" loading="lazy" decoding="async"><span class="app-play" aria-hidden="true">&#9654; Promo</span></a>
+          <div class="app-body">
+            <h3>Spectra | Harmoniq</h3>
+            <p>Parallel tone engine. Six mastering bands, Sub to Air, run in parallel and sum back into the dry signal like a classic passive EQ, each in Stereo, Mid, Side or both, with two dynamic bands and a tape, tube and iron drive bus.</p>
+            <div class="app-tags"><span>01 · Tone</span><span>AU</span><span>VST3</span></div>
+          </div>
+        </article>
+        <article class="app app-wide">
+          <div class="app-shot"><img src="/software/media/card-spectra-transmorphiq.jpg" alt="The Spectra | Transmorphiq plugin window" width="1000" height="563" loading="lazy" decoding="async"></div>
+          <div class="app-body">
+            <h3>Spectra | Transmorphiq</h3>
+            <p>Four-band transient shaper and saturator. Each band shapes attack and sustain, then saturates in Tape, Tube, Iron or Clip, with per-band Mid/Side, an Asymmetry control and a Character Scope that follows the band’s live level.</p>
+            <div class="app-tags"><span>02 · Transients</span><span>AU</span><span>VST3</span></div>
+          </div>
+        </article>
+        <article class="app app-wide">
+          <div class="app-shot"><img src="/software/media/card-spectra-dynamiq.jpg" alt="The Spectra | Dynamiq plugin window" width="1000" height="563" loading="lazy" decoding="async"></div>
+          <div class="app-body">
+            <h3>Spectra | Dynamiq</h3>
+            <p>Two-stage harmonic mastering compressor. A smooth Level stage with optional upward lift, then a fast Peak stage, each with its own tone from fully Clean to Tape, Tube, Iron or Clip, plus gain-reduction history and a live static curve.</p>
+            <div class="app-tags"><span>03 · Dynamics</span><span>AU</span><span>VST3</span></div>
+          </div>
+        </article>
+        <article class="app app-wide">
+          <div class="app-shot"><img src="/software/media/card-spectra-apexiq.jpg" alt="The Spectra | Apexiq plugin window" width="1000" height="563" loading="lazy" decoding="async"></div>
+          <div class="app-body">
+            <h3>Spectra | Apexiq</h3>
+            <p>Mastering limiter. Colour, soft clipper, four-band and true-peak limiting in one chain, a transient guard, one Character knob for release, and LUFS, LRA, true-peak and PLR metering against streaming or custom targets.</p>
+            <div class="app-tags"><span>04 · Loudness</span><span>AU</span><span>VST3</span></div>
+          </div>
+        </article>
+        <article class="app app-feature">
+          <div class="app-shot"><img src="/software/media/card-sf2.jpg" alt="The SF2 plugin window with its live sound-field map" width="1000" height="563" loading="lazy" decoding="async"></div>
+          <div class="app-body">
+            <h3>SF2</h3>
+            <p>A free ambisonic microphone processor for tetrahedral (A-format) and B-format mics, including the RØDE NT-SF1, Sennheiser AMBEO VR, Core Sound TetraMic and Zoom H3-VR. It turns the capsules into virtual mics for mono, stereo (coincident, spaced AB, ORTF and more), surround and immersive layouts up to 7.1.4, binaural with SOFA HRTFs, or B-format. A live sound-field map lets you drag to rotate the scene, and a Live mode cuts latency for monitoring and live sound.</p>
+            <div class="app-tags"><span>Free</span><span>VST3</span><span>AU</span><span>Standalone</span><span>Ambisonics</span></div>
+          </div>
+        </article>
         <article class="app app-wide">
           <a class="app-shot" href="/software/#livecom" aria-label="Watch the LiveCom demo"><img src="/software/media/card-livecom.jpg" alt="" width="800" height="450" loading="lazy" decoding="async"><span class="app-play" aria-hidden="true">&#9654; Demo</span></a>
           <div class="app-body">
@@ -626,12 +698,28 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
             <div class="app-tags"><span>VST3</span><span>AU</span><span>Metering</span></div>
           </div>
         </article>
-        <article class="app app-wide">
+        <article class="app">
           <a class="app-shot" href="/software/#meter-bridge" aria-label="Watch the Meter Bridge demo"><img src="/software/media/card-meterbridge.jpg" alt="" width="800" height="450" loading="lazy" decoding="async"><span class="app-play" aria-hidden="true">&#9654; Demo</span></a>
           <div class="app-body">
             <h3>Meter Bridge</h3>
             <p>Standalone metering for live inputs from Dante Virtual Soundcard, Pro Tools or any Core Audio device. Up to six sources share one spectrum, plus quad meter and LED panel layouts.</p>
             <div class="app-tags"><span>Mac app</span><span>Metering</span></div>
+          </div>
+        </article>
+        <article class="app">
+          <a class="app-shot" href="/software/#qflow" aria-label="Watch the QFlow demo"><img src="/software/media/card-qflow.jpg" alt="" width="800" height="450" loading="lazy" decoding="async"><span class="app-play" aria-hidden="true">&#9654; Demo</span></a>
+          <div class="app-body">
+            <h3>QFlow</h3>
+            <p>Reads a live-event show flow and builds the QLab 5 cue list for it: numbered audio, memo and fade cues, with the audio files matched from a folder and loaded in.</p>
+            <div class="app-tags"><span>QLab 5</span><span>Show prep</span></div>
+          </div>
+        </article>
+        <article class="app">
+          <a class="app-shot" href="/software/#array-reader" aria-label="Watch the Array Reader promo"><img src="/software/media/card-array-reader.jpg" alt="" width="800" height="450" loading="lazy" decoding="async"><span class="app-play" aria-hidden="true">&#9654; Promo</span></a>
+          <div class="app-body">
+            <h3>Array Reader</h3>
+            <p>An iPhone app for flying line arrays: splay angles, rigging settings, pick points and amp channels from Soundvision, ArrayCalc, MAPP 3D, Canvas and DISPLAY files.</p>
+            <div class="app-tags"><span>iPhone</span><span>Rigging</span></div>
           </div>
         </article>
         <article class="app app-wide">
@@ -648,30 +736,6 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
             <h3>Equal-Loudness RTA</h3>
             <p>A real-time analyzer that measures spectrum and SPL and weighs the result against equal-loudness curves, to show how a mix translates to the listener.</p>
             <div class="app-tags"><span>Mac app</span><span>Measurement</span></div>
-          </div>
-        </article>
-        <article class="app app-wide">
-          <a class="app-shot" href="/software/#qflow" aria-label="Watch the QFlow demo"><img src="/software/media/card-qflow.jpg" alt="" width="800" height="450" loading="lazy" decoding="async"><span class="app-play" aria-hidden="true">&#9654; Demo</span></a>
-          <div class="app-body">
-            <h3>QFlow</h3>
-            <p>Reads a live-event show flow and builds the QLab 5 cue list for it: numbered audio, memo and fade cues, with the audio files matched from a folder and loaded in.</p>
-            <div class="app-tags"><span>QLab 5</span><span>Show prep</span></div>
-          </div>
-        </article>
-        <article class="app app-wide">
-          <a class="app-shot" href="/software/#spectra-harmoniq" aria-label="Watch the Spectra | Harmoniq promo"><img src="/software/media/card-spectra-harmoniq.jpg" alt="" width="800" height="450" loading="lazy" decoding="async"><span class="app-play" aria-hidden="true">&#9654; Promo</span></a>
-          <div class="app-body">
-            <h3>Spectra | Harmoniq</h3>
-            <p>A mastering and mix-bus EQ whose bands run in parallel and sum back into the dry signal, with Mid/Side on every band, two dynamic bands and a tape, tube and iron drive bus.</p>
-            <div class="app-tags"><span>AU</span><span>VST3</span><span>Mastering</span></div>
-          </div>
-        </article>
-        <article class="app app-wide">
-          <a class="app-shot" href="/software/#array-reader" aria-label="Watch the Array Reader promo"><img src="/software/media/card-array-reader.jpg" alt="" width="800" height="450" loading="lazy" decoding="async"><span class="app-play" aria-hidden="true">&#9654; Promo</span></a>
-          <div class="app-body">
-            <h3>Array Reader</h3>
-            <p>An iPhone app for flying line arrays: splay angles, rigging settings, pick points and amp channels from Soundvision, ArrayCalc, MAPP 3D, Canvas and DISPLAY files.</p>
-            <div class="app-tags"><span>iPhone</span><span>Rigging</span></div>
           </div>
         </article>
       </div>
