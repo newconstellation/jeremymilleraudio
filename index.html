@@ -186,6 +186,9 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .feature .where { font-size: 1.1rem; color: #c9d1d9; }
 .feature .by { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); font: 500 12px/1.5 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.mosaic { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto; gap: 14px; }
+.mosaic .tall { grid-row: span 2; }
+.mosaic .tall img { aspect-ratio: auto; height: 100%; }
 .ph { margin: 0; overflow: hidden; border-radius: 8px; background: var(--surface); }
 .ph.wide img { aspect-ratio: 16 / 9; }
 .ph img { display: block; width: 100%; height: 100%; aspect-ratio: 4 / 3; object-fit: cover; transition: transform 0.6s var(--ease); }
@@ -415,8 +418,8 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
             <div class="where">Madison Square Garden, New York City</div>
             <div class="by">Mixed by Jeremy Miller</div>
           </div>
-          <figure class="ph wide"><img src="live-arena.jpg" width="1600" height="900" loading="lazy" decoding="async" alt="An arena concert seen from the front-of-house mix position, with the crowd, stage and video screens under white light beams"></figure>
-          <div class="pair">
+          <div class="mosaic">
+            <figure class="ph tall"><img src="photos/goosemas-mix.jpg" srcset="photos/goosemas-mix-sm.jpg 640w, photos/goosemas-mix.jpg 1100w" sizes="(max-width: 900px) 50vw, 260px" width="1100" height="1650" loading="lazy" decoding="async" style="object-position:62% 60%" alt="Jeremy Miller mixing a Goose broadcast at a Yamaha console, with the band on the video monitors and a Goosemas set list taped beside the screen"></figure>
             <figure class="ph"><img src="photos/headphones-mix.jpg" width="812" height="1000" loading="lazy" decoding="async" style="object-position:60% 28%" alt="Black and white photo of Jeremy mixing in headphones at a laptop and rack"></figure>
             <figure class="ph"><img src="photos/rivage-hands.jpg" width="1000" height="746" loading="lazy" decoding="async" style="object-position:55% 50%" alt="Black and white photo of a hand on a Yamaha RIVAGE console, with channel names on the screen"></figure>
           </div>
