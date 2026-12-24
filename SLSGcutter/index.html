@@ -120,9 +120,10 @@ input[type=number]{font:16px Cabin,"Segoe UI",sans-serif;width:68px;min-height:4
 </div>
 <div data-for="files" hidden>
 <section><h2>Before you cut</h2><ul id="checks"></ul></section>
-<section><h2>Cut files</h2><label for="p-units">Units in the files</label><select id="p-units"><option value="in">Inches</option><option value="mm">Millimeters</option></select>
-<label for="p-kerf" class="gap">Allow for jet width</label><input type="text" id="p-kerf"><p class="soft" style="margin-top:6px">Leave at 0 if the waterjet's own software allows for it, as most do.</p>
-<label class="chk"><input type="checkbox" id="p-sheetline">Include the sheet outline</label>
+<section><h2>Cut files</h2><label for="p-machine">Waterjet</label><select id="p-machine"><option value="wazer">WAZER, Desktop or Pro</option><option value="other">Another waterjet</option></select><p class="soft" id="machnote" style="margin-top:6px"></p>
+<div id="unitbox"><label for="p-units">Units in the files</label><select id="p-units"><option value="in">Inches</option><option value="mm">Millimeters</option></select></div>
+<label for="p-kerf" class="gap">Allow for jet width</label><input type="text" id="p-kerf"><p class="soft" style="margin-top:6px" id="kerfnote"></p>
+<label class="chk" id="linebox"><input type="checkbox" id="p-sheetline">Include the sheet outline</label>
 <div class="row"><button class="main" id="x-zip">Save cut files (.zip)</button></div><p class="soft gap">One DXF for each glass sheet, a numbered map of every sheet, a full-size numbered assembly pattern and a piece list. The bottom left corner of the sheet is 0, 0.</p></section>
 <section><h2>Pattern and picture</h2><div class="row"><button id="x-svg">Numbered pattern (.svg)</button><button id="x-png">Picture (.png)</button></div></section>
 <section><h2>Totals</h2><dl id="totals"></dl></section>
@@ -8095,10 +8096,13 @@ function makeEngine() {
         if (hypot(b.x1 - b.x0, b.y1 - b.y0) <= maxLen) continue;
         for (let y = b.y0; y <= b.y1; y++) for (let x = b.x0; x <= b.x1; x++) if (lab[y * w + x] === id) { const dx = x - sx, dy = y - sy; xx += dx * dx; yy += dy * dy; xy += dx * dy; }
         const th = .5 * Math.atan2(2 * xy, xx - yy), ux = Math.cos(th), uy = Math.sin(th); let lo = 1e9, hi = -1e9, bd = 1e9, bx = 0, by = 0;
-        for (let y = b.y0; y <= b.y1; y++) for (let x = b.x0; x <= b.x1; x++) if (lab[y * w + x] === id) { const p = (x - sx) * ux + (y - sy) * uy; if (p < lo) lo = p; if (p > hi) hi = p; const d = hypot(x - sx, y - sy); if (d < bd) { bd = d; bx = x; by = y; } }
-        if (hi - lo <= maxLen) continue;
-        ids = cutRays(lab, w, h, id, b, bx, by, [th + Math.PI / 2, th - Math.PI / 2], false, next);
-        if (ids.length < 2) continue;
+        for (let y = b.y0; y <= b.y1; y++) for (let x = b.x0; x <= b.x1; x++) if (lab[y * w + x] === id) { const p = (x - sx) * ux + (y - sy) * uy; if (p < lo) lo = p; if (p > hi) hi = p; }
+        if (hi - lo <= maxLen && Math.max(b.x1 - b.x0, b.y1 - b.y0) <= maxLen) continue;
+        // Across the middle first. A piece that wraps around others may not come apart there, so then try further along it and the other way.
+        const k = b.miss || 0, [off, turn] = [[0, 0], [.5, 0], [-.5, 0], [0, 1], [.25, 0], [-.25, 0], [.5, 1], [-.5, 1]][k], ax = sx + ux * off * (off < 0 ? -lo : hi), ay = sy + uy * off * (off < 0 ? -lo : hi), an = turn ? th : th + Math.PI / 2;
+        for (let y = b.y0; y <= b.y1; y++) for (let x = b.x0; x <= b.x1; x++) if (lab[y * w + x] === id) { const d = hypot(x - ax, y - ay); if (d < bd) { bd = d; bx = x; by = y; } }
+        ids = cutRays(lab, w, h, id, b, bx, by, [an, an + Math.PI], false, next);
+        if (ids.length < 2) { if (k < 7) q.push([ids[0], Object.assign(boxIn(lab, w, ids[0], b), { miss: k + 1 })]); continue; }
       }
       if (ids) for (const i of ids) q.push([i, boxIn(lab, w, i, b)]);
     }
@@ -8542,7 +8546,11 @@ const E = makeEngine(), $ = i => document.getElementById(i), cv = $('cv'), cx = 
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 
 /* ---------- state ---------- */
-const P0 = { w: 24, h: 16, lock: true, shape: 'rect', resize: 'detail', simple: 45, colors: 12, smooth: 45, join: 'foil', gap: 1 / 32, minW: .5, maxLen: 14, holes: false, crop: { x: 0, y: 0, w: 1, h: 1 }, turn: 0, tilt: 0, space: .125, margin: .25, units: 'in', kerf: 0, sheetline: false, autolock: true, green: true, stock: '', faint: 50, close: 2, mark: 3 };
+const P0 = { w: 24, h: 16, lock: true, shape: 'rect', resize: 'detail', simple: 45, colors: 12, smooth: 45, join: 'foil', gap: 1 / 32, minW: .5, maxLen: 11, holes: false, crop: { x: 0, y: 0, w: 1, h: 1 }, turn: 0, tilt: 0, space: .25, margin: .25, units: 'in', kerf: 0, machine: 'wazer', sheetline: false, autolock: true, green: true, stock: '', faint: 50, close: 2, mark: 3 };
+// WAZER Desktop and Pro both cut 12 x 18 in on a 13 x 19 in bed (wazer.com tech specs). Its WAM software offsets for the jet, takes one layer and assumes inches.
+const BED = [18, 12], wazer = () => P.machine === 'wazer', inMm = () => P.units === 'mm' && !wazer();
+const onBed = (w, h) => !wazer() || (Math.max(w, h) <= BED[0] + .001 && Math.min(w, h) <= BED[1] + .001);
+const bedSize = (w, h) => !wazer() ? [w, h] : w >= h ? [Math.min(w, BED[0]), Math.min(h, BED[1])] : [Math.min(w, BED[1]), Math.min(h, BED[0])];
 let pat = false; // the picture is a drawn pattern, not a photo
 let P = { ...P0 }, G = [], g = null, D = null, img = null, photos = {}, imgs = {};
 let view = 'design', tool = 'select', sel = new Set(), cur = 0, edited = false, issues = { narrow: new Map(), hole: [], over: new Set(), off: new Set() };
@@ -8612,7 +8620,7 @@ function busy(t) { $('busy').hidden = !t; if (t) $('busy').textContent = t; }
 const snap = (p = P) => JSON.stringify({ P: p, G, g, cur, edited });
 let madeWith = null, rev = 0; // settings behind the pieces on screen; rev counts edits
 function keep() { if (!g) return; undo.push(snap(madeWith || P)); if (undo.length > 40) undo.shift(); redo = []; }
-const prefs = () => ({ autolock: P.autolock, green: P.green, units: P.units, sheetline: P.sheetline });
+const prefs = () => ({ autolock: P.autolock, green: P.green, units: P.units, sheetline: P.sheetline, machine: P.machine });
 function restore(s) { const o = JSON.parse(s); P = { ...o.P, ...prefs() }; if (g && (g.W !== o.g.W || g.H !== o.g.H)) cams.design = null; G = o.G; g = o.g; cur = Math.min(o.cur, G.length - 1); edited = o.edited; sel.clear(); genId++; changed(true); syncUI(); }
 function step(from, to) { if (!from.length || !g) return; to.push(snap()); restore(from.pop()); }
 
@@ -8640,7 +8648,7 @@ async function generate(fresh) { // fresh: a new photo, so nothing is carried ov
   } catch (e) { console.error(e); if (id === genId && madeWith) { if (fresh === true && before && before.img) { img = before.img; pat = before.pat; imgStamp++; } P = { ...madeWith, ...prefs() }; cams.design = null; syncUI(); fit(); } if (id === genId) toast('The pieces could not be remade: ' + e.message.split('\n')[0]); } finally { if (id === genId) busy(''); }
 }
 let gid = 1;
-const newGlass = color => ({ id: 'g' + Date.now().toString(36) + gid++, name: '', color, type: 'streaky', util: false, angle: 0, sw: 24, sh: 24, photos: {} });
+const newGlass = color => ({ id: 'g' + Date.now().toString(36) + gid++, name: '', color, type: 'streaky', util: false, angle: 0, sw: bedSize(24, 24)[0], sh: bedSize(24, 24)[1], photos: {} });
 const rgbHex = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join(''), hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 function colorName(hex) {
   const [L, a, b] = E.rgb2lab(...hexRgb(hex)), C = Math.hypot(a, b), h = (Math.atan2(b, a) * 180 / Math.PI + 360) % 360, t = L < 25 ? 'Very dark ' : L < 42 ? 'Dark ' : L > 82 ? 'Pale ' : L > 68 ? 'Light ' : '';
@@ -8878,6 +8886,11 @@ function ui() {
   if (view === 'sheets') { if (n) { const r = k => () => act(() => { for (const f of sel) if (g.faces[f].pl) turn(f, k * Math.PI / 180); guard(sel); }, false); a.push(['Turn left 15°', r(-15)], ['Turn right 15°', r(15)], ['Turn 90°', r(90)]); } else a.push(['Select all', () => { sel = new Set(ofGlass(cur).map(Number)); ui(); draw(); }]); }
   $('act').replaceChildren(...a.map(([t, f, m]) => { const b = document.createElement('button'); b.textContent = t; b.onclick = f; if (m) b.className = 'main'; return b; }));
 }
+const bigSheets = () => G.map((x, i) => i).filter(i => ofGlass(i).length && !onBed(G[i].sw, G[i].sh));
+function fixBed() { // a photographed sheet keeps its size: its picture is only true at the size it was marked
+  const L = bigSheets(), ok = L.filter(i => !Object.keys(G[i].photos).length); if (ok.length) { act(() => { for (const i of ok) { [G[i].sw, G[i].sh] = bedSize(G[i].sw, G[i].sh); for (const f of ofGlass(i)) { g.faces[f].r0 = g.faces[f].pl ? g.faces[f].pl.r : undefined; g.faces[f].pl = null; } } }, false); syncUI(); }
+  toast(L.length > ok.length ? 'Sheets with a photo were left as they are. Cut the real glass to size, then add a new photo of it.' : `Sheets are now ${BED[0]}" by ${BED[1]}" or smaller.`);
+}
 function lists() {
   if (!g || !D) return; const cnt = {}, ar = {}; let foil = 0, cutL = 0, tot = 0; for (const f of live()) { const k = g.faces[f].g, d = D.faces[f]; cnt[k] = (cnt[k] || 0) + 1; ar[k] = (ar[k] || 0) + d.area; tot += d.area; cutL += d.per; } foil = cutL * 1.05;
   for (const box of document.querySelectorAll('[data-glasslist]')) { box.innerHTML = G.map((x, i) => `<button class="glass" data-g="${i}" aria-pressed="${i === cur}"><i style="${swatch(x)}"></i><span>${letter(i)}. ${esc(x.name)}</span><small>${cnt[i] || 0} pc</small></button>`).join(''); }
@@ -8887,16 +8900,18 @@ function lists() {
   const s = G[cur], o = ofGlass(cur), n = sheetCount(cur); if (s) { $('sheettitle').textContent = s.name; const used = (ar[cur] || 0) / (n * s.sw * s.sh) * 100; $('utilnote').textContent = (s.util ? 'Pieces turn any way that fits, best for clear or plain glass. ' : 'Each piece keeps the way you turned it. ') + (o.length ? `${n} ${n === 1 ? 'sheet' : 'sheets'}, ${Math.round(used)}% used.` : 'No pieces use this glass.'); $('grainbox').hidden = s.util; 
     $('photobtns').innerHTML = Array.from({ length: n }, (_, i) => `<label class="file">${s.photos[i] ? 'Replace' : 'Add'} photo for sheet ${i + 1}<input type="file" id="f-glass-${i}" data-sheet="${i}" accept="image/*"></label>` + (s.photos[i] ? `<button data-unphoto="${i}">Remove photo</button>` : '')).join(''); }
   const I = issues, C = []; if (I.narrow.size) C.push([`${I.narrow.size} ${I.narrow.size === 1 ? 'piece has a spot' : 'pieces have a spot'} narrower than ${fmt(P.minW)}`, 'narrow']); if (I.hole.length) C.push([`${I.hole.length} ${I.hole.length === 1 ? 'piece surrounds' : 'pieces surround'} another. Cut across it`, 'hole']); if (I.over.size) C.push([`${I.over.size} pieces are closer than ${fmt(P.space)} on the sheet`, 'over']); if (I.off.size) C.push([`${I.off.size} ${I.off.size === 1 ? 'piece runs' : 'pieces run'} off the sheet, or ${I.off.size === 1 ? 'is' : 'are'} too big for it`, 'off']);
-  $('checks').innerHTML = C.length ? C.map(([t, k]) => `<li><span class="bad">${t}</span><div class="row"><button data-show="${k}">Show me</button>${k === 'narrow' ? '<button data-fix="narrow">Join them to neighbours</button>' : ''}</div></li>`).join('') : `<li>No problems found. Every piece is at least ${fmt(P.minW)} wide and fits on its sheet.</li>`;
+  const big = bigSheets(); if (big.length) C.push([`${big.length} ${big.length === 1 ? 'glass has a sheet' : 'glasses have sheets'} bigger than the WAZER can cut, which is ${BED[0]}" by ${BED[1]}"`, 'bed']);
+  $('checks').innerHTML = C.length ? C.map(([t, k]) => `<li><span class="bad">${t}</span><div class="row">${k === 'bed' ? '<button data-fix="bed">Cut those sheets down</button>' : `<button data-show="${k}">Show me</button>`}${k === 'narrow' ? '<button data-fix="narrow">Join them to neighbours</button>' : ''}</div></li>`).join('') : `<li>No problems found. Every piece is at least ${fmt(P.minW)} wide and fits on its sheet.</li>`;
   let sheets = 0; G.forEach((_, i) => { if (cnt[i]) sheets += sheetCount(i); }); $('totals').innerHTML = [['Pieces', N], ['Glasses', Object.keys(cnt).length], ['Sheets', sheets], ['Glass in the panel', (tot / 144).toFixed(2) + ' sq ft'], ['Length to cut', (cutL / 12).toFixed(1) + ' ft']].concat(P.join === 'foil' ? [['Copper foil, with 5% spare', (foil / 12).toFixed(1) + ' ft']] : []).map(r => `<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('');
   const far = G.filter((x, i) => cnt[i] && x.inv && !x.own && x.far > 25).length; $('stocknote').hidden = !P.stock || !far; $('stocknote').textContent = `${far} of the ${Object.keys(cnt).length} glasses here ${far === 1 ? 'is' : 'are'} not close to the photo's color. ${P.stock === 'have' ? 'You may not have a good match in stock.' : 'Your inventory may not have a good match.'}`;
   ui();
 }
 const LEN = { w: [.5, 96], h: [.5, 96], gap: [0, .25], minW: [.1, 4], maxLen: [2, 60], space: [0, 2], margin: [0, 3], kerf: [0, .15] };
 function syncUI() {
-  for (const k in LEN) $('p-' + k).value = k === 'kerf' && !P.kerf ? '0' : fmt(P[k]); for (const k of ['simple', 'colors', 'smooth', 'shape', 'units', 'stock', 'faint', 'close', 'mark']) $('p-' + k).value = P[k]; for (const k of ['lock', 'holes', 'sheetline', 'autolock', 'green']) $('p-' + k).checked = P[k];
+  for (const k in LEN) $('p-' + k).value = k === 'kerf' && !P.kerf ? '0' : fmt(P[k]); for (const k of ['simple', 'colors', 'smooth', 'shape', 'units', 'machine', 'stock', 'faint', 'close', 'mark']) $('p-' + k).value = P[k]; for (const k of ['lock', 'holes', 'sheetline', 'autolock', 'green']) $('p-' + k).checked = P[k];
   for (const [id, v] of [['s-join', P.join], ['s-resize', P.resize], ['s-util', G[cur] && G[cur].util ? 'save' : 'art']]) for (const b of $(id).children) b.setAttribute('aria-pressed', b.dataset.v === v);
-  $('look-photo').hidden = pat; $('look-pattern').hidden = !pat; $('b-crop').textContent = pat ? 'Crop or straighten the pattern' : 'Crop or straighten the photo'; $('p-instock').checked = P.stock === 'have'; $('foilbox').hidden = P.join !== 'foil'; $('o-colors').textContent = P.colors; const s = G[cur];
+  $('look-photo').hidden = pat; $('look-pattern').hidden = !pat; $('b-crop').textContent = pat ? 'Crop or straighten the pattern' : 'Crop or straighten the photo'; $('p-instock').checked = P.stock === 'have'; $('foilbox').hidden = P.join !== 'foil'; $('unitbox').hidden = $('linebox').hidden = wazer(); $('machnote').hidden = !wazer(); $('machnote').textContent = `It cuts an area of ${BED[0]}" by ${BED[1]}". Files are in inches, as its WAM software expects.`;
+  $('kerfnote').textContent = wazer() ? 'Leave at 0. Choose the Outside cut path in WAM, and it allows for the jet.' : "Leave at 0 if the waterjet's own software allows for it, as most do."; $('o-colors').textContent = P.colors; const s = G[cur];
   if (s) { $('g-sw').value = fmt(s.sw); $('g-sh').value = fmt(s.sh); $('g-type').value = s.type; $('g-angle').value = s.angle; $('o-angle').textContent = s.angle + '°'; $('glassedit').innerHTML = `<input type="color" id="g-color" aria-label="Glass color" value="${esc(s.color)}"><input type="text" id="g-name" aria-label="Glass name" style="flex:1;margin:0" value="${esc(s.name)}"><button id="g-add">Add a glass</button>`; }
   lists();
 }
@@ -8936,13 +8951,14 @@ for (const k in LEN) $('p-' + k).onchange = e => {
 };
 for (const k of ['simple', 'colors', 'smooth', 'faint', 'close', 'mark']) $('p-' + k).oninput = e => { P[k] = +e.target.value; $('o-colors').textContent = P.colors; later(); };
 $('p-shape').onchange = e => { P.shape = e.target.value; generate(); }; $('p-lock').onchange = e => { P.lock = e.target.checked; if (P.lock) { P.h = P.w * ratio(); capSize(); cams.design = null; generate().then(fit); } syncUI(); }; $('p-holes').onchange = e => { P.holes = e.target.checked; later(); }; $('p-units').onchange = e => { P.units = e.target.value; }; $('p-autolock').onchange = e => { P.autolock = e.target.checked; }; $('p-green').onchange = e => { P.green = e.target.checked; draw(); }; $('l-all').onclick = () => setLock(Object.keys(g.faces), true); $('l-none').onclick = () => setLock(Object.keys(g.faces), false);
+$('p-machine').onchange = e => { P.machine = e.target.value; syncUI(); };
 $('p-sheetline').onchange = e => { P.sheetline = e.target.checked; };
 $('s-resize').onclick = e => { const v = e.target.dataset.v; if (v) { P.resize = v; syncUI(); } }; $('s-join').onclick = e => { const v = e.target.dataset.v; if (v && v !== P.join) act(() => { P.join = v; clearPl(); }); };
 document.querySelector('aside').addEventListener('click', e => {
   const q = e.target.closest('button'); if (!q) return; if (q.dataset.g) { cur = +q.dataset.g; if (view !== 'design') { sel.clear(); syncUI(); fit(); } else { syncUI(); } return; }
   if (q.id === 'g-add') act(() => { G.push({ ...newGlass(G[cur].color), own: true }); cur = G.length - 1; names(); G[cur].name = 'New glass ' + G.length; }, false);
   if (q.dataset.unphoto) { const i = q.dataset.unphoto; act(() => { delete G[cur].photos[i]; }, false); }
-  if (q.dataset.fix) fixNarrow(); if (q.dataset.show) { const k = q.dataset.show, ids = k === 'narrow' ? [...issues.narrow.keys()] : [...issues[k]]; if (k === 'over' || k === 'off') { cur = g.faces[ids[0]].g; sel = new Set(); setView('sheets'); sel = new Set(ids.filter(f => g.faces[f].g === cur)); ui(); draw(); } else { sel = new Set(ids); setView('design'); tool = 'select'; fit(); ui(); } }
+  if (q.dataset.fix === 'bed') fixBed(); else if (q.dataset.fix) fixNarrow(); if (q.dataset.show) { const k = q.dataset.show, ids = k === 'narrow' ? [...issues.narrow.keys()] : [...issues[k]]; if (k === 'over' || k === 'off') { cur = g.faces[ids[0]].g; sel = new Set(); setView('sheets'); sel = new Set(ids.filter(f => g.faces[f].g === cur)); ui(); draw(); } else { sel = new Set(ids); setView('design'); tool = 'select'; fit(); ui(); } }
 });
 document.querySelector('aside').addEventListener('change', e => {
   const t = e.target; if (t.id === 'g-color') act(() => { G[cur].color = t.value; G[cur].own = true; delete G[cur].inv; delete G[cur].maker; delete G[cur].code; }, false); if (t.id === 'g-name') act(() => { G[cur].name = t.value.slice(0, 40) || colorName(G[cur].color); G[cur].own = true; }, false);
@@ -9003,11 +9019,12 @@ const swatch = x => { const it = x.inv && INV.find(q => q.id === x.inv); return 
 async function saveInv() { try { const d = await idb(); d.transaction('p', 'readwrite').objectStore('p').put(INV, 'inventory'); } catch (e) { } }
 async function recallInv() { const d = await idb(); return new Promise((ok, no) => { const r = d.transaction('p').objectStore('p').get('inventory'); r.onsuccess = () => ok(r.result || []); r.onerror = () => no(r.error); }); }
 const itemName = it => [it.code, it.name || colorName(it.color)].filter(Boolean).join(' ').slice(0, 60);
-function wear(i, it) { // glass i of this design becomes a real glass; returns the glass it ended up as
+function wear(i, it) { // glass i of this design becomes a real glass; returns the glass it ended up as. The sheet is cut down to what the machine holds.
+  const [SW, SH] = bedSize(it.sw, it.sh);
   const j = G.findIndex((x, k) => k !== i && x.inv === it.id), x = G[i], loose = f => { const F = g.faces[f]; F.r0 = F.pl ? F.pl.r : F.r0; F.pl = null; };
   if (j >= 0) { for (const f in g.faces) if (g.faces[f].g === i) { g.faces[f].g = j; loose(f); } return j; }
-  if (Math.abs(x.sw - it.sw) + Math.abs(x.sh - it.sh) > .01) for (const f in g.faces) if (g.faces[f].g === i) loose(f);
-  if (x.inv && x.inv !== it.id) x.photos = {}; Object.assign(x, { inv: it.id, color: it.color, type: it.type, name: itemName(it), maker: it.maker, code: it.code, sw: it.sw, sh: it.sh }); return i;
+  if (Math.abs(x.sw - SW) + Math.abs(x.sh - SH) > .01) for (const f in g.faces) if (g.faces[f].g === i) loose(f);
+  if (x.inv && x.inv !== it.id) x.photos = {}; Object.assign(x, { inv: it.id, color: it.color, type: it.type, name: itemName(it), maker: it.maker, code: it.code, sw: SW, sh: SH }); return i;
 }
 function dropGlass(gone) { const to = []; let n = 0; G.forEach((_, i) => to.push(gone.has(i) ? -1 : n++)); for (const f in g.faces) g.faces[f].g = to[g.faces[f].g]; const c = to[cur]; G = G.filter((_, i) => !gone.has(i)); cur = Math.max(0, c); }
 const pool = () => P.stock === 'have' ? INV.filter(x => x.have) : P.stock ? INV : [];
@@ -9118,12 +9135,12 @@ async function save(name, data) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data])); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 function dxf(i, s) { // AutoCAD R12, the most widely read version. y is flipped so 0,0 is the bottom left corner of the sheet.
-  const k = P.units === 'mm' ? 25.4 : 1, H = G[i].sh, o = [], w = (c, v) => o.push(c, v), n = v => (v * k).toFixed(5);
+  const k = inMm() ? 25.4 : 1, line = P.sheetline && !wazer(), H = G[i].sh, o = [], w = (c, v) => o.push(c, v), n = v => (v * k).toFixed(5);
   w(0, 'SECTION'); w(2, 'HEADER'); w(9, '$ACADVER'); w(1, 'AC1009'); w(9, '$EXTMIN'); w(10, '0.0'); w(20, '0.0'); w(9, '$EXTMAX'); w(10, n(G[i].sw)); w(20, n(H)); w(0, 'ENDSEC');
-  w(0, 'SECTION'); w(2, 'TABLES'); w(0, 'TABLE'); w(2, 'LTYPE'); w(70, 1); w(0, 'LTYPE'); w(2, 'CONTINUOUS'); w(70, 0); w(3, 'Solid line'); w(72, 65); w(73, 0); w(40, '0.0'); w(0, 'ENDTAB'); const LY = [['0', 7], ['CUT', 1], ['CUT_INSIDE', 5]].concat(P.sheetline ? [['SHEET', 8]] : []); w(0, 'TABLE'); w(2, 'LAYER'); w(70, LY.length); for (const [a, c] of LY) { w(0, 'LAYER'); w(2, a); w(70, 0); w(62, c); w(6, 'CONTINUOUS'); } w(0, 'ENDTAB'); w(0, 'ENDSEC'); w(0, 'SECTION'); w(2, 'ENTITIES');
+  w(0, 'SECTION'); w(2, 'TABLES'); w(0, 'TABLE'); w(2, 'LTYPE'); w(70, 1); w(0, 'LTYPE'); w(2, 'CONTINUOUS'); w(70, 0); w(3, 'Solid line'); w(72, 65); w(73, 0); w(40, '0.0'); w(0, 'ENDTAB'); const LY = [['0', 7], ['CUT', 1]].concat(wazer() ? [] : [['CUT_INSIDE', 5]]).concat(line ? [['SHEET', 8]] : []); w(0, 'TABLE'); w(2, 'LAYER'); w(70, LY.length); for (const [a, c] of LY) { w(0, 'LAYER'); w(2, a); w(70, 0); w(62, c); w(6, 'CONTINUOUS'); } w(0, 'ENDTAB'); w(0, 'ENDSEC'); w(0, 'SECTION'); w(2, 'ENTITIES');
   const poly = (l, ly) => { w(0, 'POLYLINE'); w(8, ly); w(66, 1); w(10, '0.0'); w(20, '0.0'); w(30, '0.0'); w(70, 1); for (const p of thin(l)) { w(0, 'VERTEX'); w(8, ly); w(10, n(p[0])); w(20, n(H - p[1])); w(30, '0.0'); } w(0, 'SEQEND'); w(8, ly); };
-  if (P.sheetline) poly([[0, 0], [G[i].sw, 0], [G[i].sw, H], [0, H]], 'SHEET');
-  for (const f of ofGlass(i)) if (g.faces[f].pl && g.faces[f].pl.s === s) { const L = cutPoly(f).map(l => onSheet(f, l)); for (const l of L.slice(1)) poly(l, 'CUT_INSIDE'); poly(L[0], 'CUT'); }
+  if (line) poly([[0, 0], [G[i].sw, 0], [G[i].sw, H], [0, H]], 'SHEET');
+  for (const f of ofGlass(i)) if (g.faces[f].pl && g.faces[f].pl.s === s) { const L = cutPoly(f).map(l => onSheet(f, l)); for (const l of L.slice(1)) poly(l, wazer() ? 'CUT' : 'CUT_INSIDE'); poly(L[0], 'CUT'); }
   w(0, 'ENDSEC'); w(0, 'EOF'); return o.join('\r\n') + '\r\n';
 }
 function thin(l) { const r = []; for (const p of l) { const q = r[r.length - 1]; if (!q || Math.hypot(p[0] - q[0], p[1] - q[1]) > .0008) r.push(p); } while (r.length > 3 && Math.hypot(r[0][0] - r[r.length - 1][0], r[0][1] - r[r.length - 1][1]) < .0008) r.pop(); return r; }
@@ -9139,11 +9156,12 @@ function zip(files) { // plain stored zip
     const lh = h(0x04034b50, false); dir.push(h(0x02014b50, true), nm); out.push(lh, nm, b); off += lh.length + nm.length + b.length; }
   const ds = dir.reduce((s, x) => s + x.length, 0), e = new DataView(new ArrayBuffer(22)); e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, ds, true); e.setUint32(16, off, true); return new Blob([...out, ...dir, new Uint8Array(e.buffer)], { type: 'application/zip' });
 }
+const wazerNotes = () => [``, `For the WAZER`, `1. Use the files in the cut-inches folder. The sheet maps have numbers on them and are for you to look at, not to cut.`, `2. Cut each blank of glass to the size on its map or a little bigger, up to 19" x 13". The WAZER cuts an area of 18" x 12" on either model.`, `3. In WAM, import one sheet file at a time and check the size it shows against the sheet map. The files are in inches.`, `4. Choose glass and its thickness, the ${P.kerf ? 'Centerline' : 'Outside'} cut path${P.holes && !P.kerf ? ' (Inside for a hole in a piece)' : ''}, and the Fine cut quality.`, `5. WAM gives each piece one small tab. Keep the tabs, so finished pieces do not drop into the tank or catch the nozzle.`, `6. Expect to file or grind the small mark left where each cut starts.`];
 function cutFiles() {
-  const F = [], u = P.units === 'mm' ? 'mm' : 'inches', list = ['Piece,Glass,Maker,Sheet,Width in,Height in,Area sq in']; let n = 0;
+  const F = [], u = inMm() ? 'mm' : 'inches', list = ['Piece,Glass,Maker,Sheet,Width in,Height in,Area sq in']; let n = 0;
   G.forEach((x, i) => { if (!ofGlass(i).length) return; for (let s = 0; s < sheetCount(i); s++) { if (!ofGlass(i).some(f => g.faces[f].pl && g.faces[f].pl.s === s)) continue; const nm = `${letter(i)}-${slug(x.name)}-sheet-${s + 1}`; F.push([`cut-${u}/${nm}-${u}.dxf`, dxf(i, s)], [`sheet-maps/${nm}.svg`, sheetSvg(i, s)]); n++; } });
   for (const f of live().sort((a, b) => nums[a].localeCompare(nums[b], 'en', { numeric: true }))) { const d = D.faces[f], x = G[g.faces[f].g]; list.push([nums[f], '"' + x.name.replace(/"/g, '""') + '"', '"' + (x.maker || '').replace(/"/g, '""') + '"', g.faces[f].pl ? g.faces[f].pl.s + 1 : '', (d.b.x1 - d.b.x0).toFixed(3), (d.b.y1 - d.b.y0).toFixed(3), d.area.toFixed(3)].join()); }
-  F.push(['assembly-pattern-full-size.svg', patternSvg()], ['piece-list.csv', list.join('\r\n')], ['README.txt', [`Shining Light Stained Glass Cutter: cut files`, ``, `Finished panel: ${fmt(P.w)} x ${fmt(P.h)}, ${live().length} pieces, ${n} sheets.`, `DXF units: ${u}. The drawing has no unit tag, so choose ${u} when you import it.`, `Format: AutoCAD R12 DXF, closed polylines. Layer CUT is the outside of each piece.${P.holes ? ' Layer CUT_INSIDE is a hole; cut it first.' : ''}`, `Origin 0,0 is the bottom left corner of the glass sheet, good side up as seen on screen.`, P.join === 'foil' ? `Joined with copper foil: a ${fmt(P.gap)} gap between neighbouring pieces is already taken off.` : `Kiln fused: pieces meet edge to edge with no gap.`, P.kerf ? `Jet width of ${fmt(P.kerf)} is already allowed for. Turn kerf compensation OFF on the machine.` : `Jet width is NOT allowed for. Turn kerf compensation ON on the machine, cutting outside the line.`, `Spacing between pieces on the sheet: ${fmt(P.space)}. Sheet edge margin: ${fmt(P.margin)}.`, ``, `Cut one test piece and measure it before cutting a whole sheet.`].join('\r\n')]); return F;
+  F.push(['assembly-pattern-full-size.svg', patternSvg()], ['piece-list.csv', list.join('\r\n')], ['README.txt', [`Shining Light Stained Glass Cutter: cut files`, ``, `Finished panel: ${fmt(P.w)} x ${fmt(P.h)}, ${live().length} pieces, ${n} sheets.`, `DXF units: ${u}. The drawing has no unit tag, so choose ${u} when you import it.`, `Format: AutoCAD R12 DXF, closed polylines. Layer CUT is the outside of each piece.${P.holes && !wazer() ? ' Layer CUT_INSIDE is a hole; cut it first.' : ''}`, `Origin 0,0 is the bottom left corner of the glass sheet, good side up as seen on screen.`, P.join === 'foil' ? `Joined with copper foil: a ${fmt(P.gap)} gap between neighbouring pieces is already taken off.` : `Kiln fused: pieces meet edge to edge with no gap.`, P.kerf ? `Jet width of ${fmt(P.kerf)} is already allowed for. ${wazer() ? 'Choose the Centerline cut path in WAM.' : 'Turn kerf compensation OFF on the machine.'}` : `Jet width is NOT allowed for. ${wazer() ? 'Choose the Outside cut path in WAM, and WAM allows for it.' : 'Turn kerf compensation ON on the machine, cutting outside the line.'}`, `Spacing between pieces on the sheet: ${fmt(P.space)}. Sheet edge margin: ${fmt(P.margin)}.`, ...(wazer() ? wazerNotes() : []), ``, `Cut one test piece and measure it before cutting a whole sheet.`].join('\r\n')]); return F;
 }
 $('x-zip').onclick = async () => { if (placing) { toast('Still arranging the sheets. Try again in a moment.'); return; } check(); await save('stained-glass-cut-files.zip', zip(cutFiles())); }; $('x-svg').onclick = () => save('assembly-pattern-full-size.svg', patternSvg());
 $('x-png').onclick = () => { const k = 2400 / Math.max(g.W, g.H), c = document.createElement('canvas'); c.width = g.W * k; c.height = g.H * k; const x = c.getContext('2d'); x.scale(k, k); paintPanel(x, k); c.toBlob(b => save('stained-glass-preview.png', b)); };
