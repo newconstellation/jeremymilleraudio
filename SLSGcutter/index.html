@@ -8887,9 +8887,22 @@ function ui() {
   $('act').replaceChildren(...a.map(([t, f, m]) => { const b = document.createElement('button'); b.textContent = t; b.onclick = f; if (m) b.className = 'main'; return b; }));
 }
 const bigSheets = () => G.map((x, i) => i).filter(i => ofGlass(i).length && !onBed(G[i].sw, G[i].sh));
-function fixBed() { // a photographed sheet keeps its size: its picture is only true at the size it was marked
-  const L = bigSheets(), ok = L.filter(i => !Object.keys(G[i].photos).length); if (ok.length) { act(() => { for (const i of ok) { [G[i].sw, G[i].sh] = bedSize(G[i].sw, G[i].sh); for (const f of ofGlass(i)) { g.faces[f].r0 = g.faces[f].pl ? g.faces[f].pl.r : undefined; g.faces[f].pl = null; } } }, false); syncUI(); }
+function layAgain(i) { for (const f of ofGlass(i)) { g.faces[f].r0 = g.faces[f].pl ? g.faces[f].pl.r : g.faces[f].r0; g.faces[f].pl = null; } } // keeps the way each piece was turned
+const pictured = i => Object.keys(G[i].photos).length > 0; // a photographed sheet keeps its size: its picture is only true at the size it was marked
+function bestWay(i) { // the bed the long way or the short way round, whichever holds more of the pieces as the artist turned them
+  const [w, h] = bedSize(G[i].sw, G[i].sh); if (G[i].util || Math.min(G[i].sw, G[i].sh) < BED[0]) return [w, h];
+  const miss = (W, H) => ofGlass(i).filter(f => { if (!D.faces[f].loops.length) return false; const t = rots(f)[0], C = Math.cos(t), S = Math.sin(t), p = cutPoly(f)[0].map(q => [C * q[0] - S * q[1], S * q[0] + C * q[1]]), wide = k => Math.max(...p.map(q => q[k])) - Math.min(...p.map(q => q[k])); return wide(0) > W - 2 * P.margin || wide(1) > H - 2 * P.margin; }).length;
+  return miss(h, w) < miss(w, h) ? [h, w] : [w, h];
+}
+function cutDown(L) { for (const i of L) { [G[i].sw, G[i].sh] = bestWay(i); layAgain(i); } }
+function fixBed() {
+  const L = bigSheets(), ok = L.filter(i => !pictured(i)); if (ok.length) act(() => cutDown(ok), false);
   toast(L.length > ok.length ? 'Sheets with a photo were left as they are. Cut the real glass to size, then add a new photo of it.' : `Sheets are now ${BED[0]}" by ${BED[1]}" or smaller.`);
+}
+function refit(old) { // a project from before the WAZER was known opens with sheets it can cut; Undo brings the old ones back
+  if (!wazer()) return ''; const all = G.map((x, i) => i).filter(i => !onBed(G[i].sw, G[i].sh)), ok = all.filter(i => !pictured(i)), left = all.filter(i => pictured(i) && ofGlass(i).length).length, tight = P.space < P0.space && (old || ok.length > 0); if (!ok.length && !tight) return left ? ' Sheets with a photo are still too big for the WAZER. See Cut files.' : '';
+  const u = snap(); if (tight) { P.space = P0.space; G.forEach((_, i) => { if (!pictured(i)) layAgain(i); }); } cutDown(ok); undo.push(u); changed(true); syncUI(); fit();
+  return ` ${ok.length ? `Its sheets are now ${BED[0]}" by ${BED[1]}" or smaller` : `Its pieces are now ${fmt(P.space)} apart`}, to suit the WAZER.${left ? ' Sheets with a photo were left as they are.' : ''} Save the project to keep this.`;
 }
 function lists() {
   if (!g || !D) return; const cnt = {}, ar = {}; let foil = 0, cutL = 0, tot = 0; for (const f of live()) { const k = g.faces[f].g, d = D.faces[f]; cnt[k] = (cnt[k] || 0) + 1; ar[k] = (ar[k] || 0) + d.area; tot += d.area; cutL += d.per; } foil = cutL * 1.05;
@@ -8915,7 +8928,7 @@ function syncUI() {
   if (s) { $('g-sw').value = fmt(s.sw); $('g-sh').value = fmt(s.sh); $('g-type').value = s.type; $('g-angle').value = s.angle; $('o-angle').textContent = s.angle + '°'; $('glassedit').innerHTML = `<input type="color" id="g-color" aria-label="Glass color" value="${esc(s.color)}"><input type="text" id="g-name" aria-label="Glass name" style="flex:1;margin:0" value="${esc(s.name)}"><button id="g-add">Add a glass</button>`; }
   lists();
 }
-let toastT = 0; function toast(t) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $('toast').hidden = true, 4200); }
+let toastT = 0; function toast(t) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $('toast').hidden = true, Math.max(4200, t.length * 60)); }
 function setView(v) { view = v; if (v !== 'design') { if (sel.size) { const f = [...sel][0]; if (g.faces[f] && !g.faces[f].off && v === 'sheets') cur = g.faces[f].g; } if (!ofGlass(cur).length) cur = Math.max(0, G.findIndex((_, i) => ofGlass(i).length)); sel = new Set([...sel].filter(f => g.faces[f] && g.faces[f].g === cur)); } stroke = null; syncUI(); if (v !== 'design' || !cams[v]) fit(); else draw(); }
 
 const capSize = () => { const m = Math.max(P.w, P.h); if (m > 96) { P.w *= 96 / m; P.h *= 96 / m; } P.w = Math.max(.5, P.w); P.h = Math.max(.5, P.h); };
@@ -9167,11 +9180,11 @@ $('x-zip').onclick = async () => { if (placing) { toast('Still arranging the she
 $('x-png').onclick = () => { const k = 2400 / Math.max(g.W, g.H), c = document.createElement('canvas'); c.width = g.W * k; c.height = g.H * k; const x = c.getContext('2d'); x.scale(k, k); paintPanel(x, k); c.toBlob(b => save('stained-glass-preview.png', b)); };
 const project = () => { const used = new Set(G.flatMap(x => Object.values(x.photos))); return { app: 'stained-glass-cutter', v: 1, P, G, g, edited, pat, img: pat ? img.toDataURL('image/png') : img.toDataURL('image/jpeg', .88), photos: Object.fromEntries(Object.entries(photos).filter(([k]) => used.has(k))) }; };
 $('save').onclick = () => { if (g) save('stained-glass-project.json', JSON.stringify(project())); }; $('f-open').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) openProject(f); };
-async function openProject(f) { try { await load(JSON.parse(await f.text())); toast('Project opened.'); } catch (e) { console.error(e); toast('That file is not a project saved from here.'); } }
+async function openProject(f) { try { toast('Project opened.' + await load(JSON.parse(await f.text()))); } catch (e) { console.error(e); toast('That file is not a project saved from here.'); } }
 async function load(o) {
   if (o.app !== 'stained-glass-cutter' || !o.g || !/^data:image\//.test(o.img)) throw new Error('not a project'); const im = await loadImg(o.img), ph = {}; for (const k in o.photos) if (/^data:image\//.test(o.photos[k])) { const i = await loadImg(o.photos[k]), c = document.createElement('canvas'); c.width = i.width; c.height = i.height; c.getContext('2d').drawImage(i, 0, 0); const s = o.G.find(x => Object.values(x.photos).includes(k)); ph[k] = { c, k: i.width / s.sw }; }
   if (!E.sound(o.g, E.build(o.g))) throw new Error('damaged'); for (const x of o.G) if (!/^#[0-9a-f]{6}$/i.test(x.color)) x.color = '#888888';
-  genId++; setImage(im, !!o.pat); imgStamp++; photos = o.photos; imgs = ph; P = { ...P0, ...o.P }; if (o.P.zoom) { const a = P.w / P.h, i = img.width / img.height, w = Math.min(1, a / i) / o.P.zoom, h = Math.min(1, i / a) / o.P.zoom; P.crop = { x: (1 - w) * o.P.cx, y: (1 - h) * o.P.cy, w, h }; delete P.zoom; delete P.cx; delete P.cy; } G = o.G; g = o.g; edited = !!o.edited; cur = 0; undo = []; redo = []; sel.clear(); for (const k in cams) cams[k] = null; view = 'design'; changed(true); syncUI(); fit();
+  genId++; setImage(im, !!o.pat); imgStamp++; photos = o.photos; imgs = ph; P = { ...P0, ...o.P }; if (o.P.zoom) { const a = P.w / P.h, i = img.width / img.height, w = Math.min(1, a / i) / o.P.zoom, h = Math.min(1, i / a) / o.P.zoom; P.crop = { x: (1 - w) * o.P.cx, y: (1 - h) * o.P.cy, w, h }; delete P.zoom; delete P.cx; delete P.cy; } G = o.G; g = o.g; edited = !!o.edited; cur = 0; undo = []; redo = []; sel.clear(); for (const k in cams) cams[k] = null; view = 'design'; changed(true); syncUI(); fit(); return refit(!o.P.machine);
 }
 /* remembered in this browser */
 const idb = () => new Promise((ok, no) => { const r = indexedDB.open('stained-glass', 1); r.onupgradeneeded = () => r.result.createObjectStore('p'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
@@ -9179,7 +9192,7 @@ async function autosave() { if (!g || drag) return; try { const d = await idb();
 async function recall() { const d = await idb(); return new Promise((ok, no) => { const r = d.transaction('p').objectStore('p').get('last'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
 
 const ro = new ResizeObserver(() => { if (g) fit(); }); ro.observe($('stage')); const mo = new MutationObserver(draw); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-ui(); (async () => { let o = null; try { INV = await Promise.race([recallInv(), new Promise(r => setTimeout(r, 1500, []))]); } catch (e) { } try { o = await Promise.race([recall(), new Promise(r => setTimeout(r, 1500))]); } catch (e) { } if (o) { try { await load(o); busy(''); return; } catch (e) { } } await newPhoto(sample('land')); })();
+ui(); (async () => { let o = null; try { INV = await Promise.race([recallInv(), new Promise(r => setTimeout(r, 1500, []))]); } catch (e) { } try { o = await Promise.race([recall(), new Promise(r => setTimeout(r, 1500))]); } catch (e) { } if (o) { try { const said = await load(o); busy(''); if (said) toast('Your last design is open.' + said); return; } catch (e) { } } await newPhoto(sample('land')); })();
 }
 </script>
 </body></html>
