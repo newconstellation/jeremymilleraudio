@@ -96,8 +96,8 @@ input[type=number]{font:16px Cabin,"Segoe UI",sans-serif;width:68px;min-height:4
 <div class="row gap" style="align-items:baseline"><span class="big" id="n-pieces"></span><span id="n-note" class="soft" style="flex:1"></span></div>
 <label for="p-colors" class="gap">Glass colors: <span id="o-colors"></span></label><input type="range" id="p-colors" min="2" max="24">
 <label for="p-smooth">Line smoothness</label><input type="range" id="p-smooth" min="0" max="100"><div class="ends"><span>Crisp, for logos</span><span>Flowing</span></div></section>
-<section><h2>Protected pieces</h2><p class="soft">Protected pieces are outlined in green. Changing the size, look or crop reworks everything else and leaves them alone.</p><p id="locknote" style="font-weight:600"></p>
-<label class="chk"><input type="checkbox" id="p-autolock">Protect pieces I cut, merge, reshape or place</label><label class="chk"><input type="checkbox" id="p-green">Show the green highlight</label>
+<section><h2>Protected pieces</h2><p class="soft">Nothing is protected unless you say so. Pick the Protect tool and click a piece, or select pieces and press Protect. Changing the size, look or crop then reworks everything else and leaves them alone.</p><p id="locknote" style="font-weight:600"></p>
+<label class="chk"><input type="checkbox" id="p-keepEdits">Also protect every piece I cut, merge, reshape or place</label><label class="chk"><input type="checkbox" id="p-green">Show the green highlight</label>
 <div class="row"><button id="l-all">Protect all</button><button id="l-none">Unprotect all</button></div></section>
 <section><h2>How it goes together</h2><div class="seg" id="s-join"><button data-v="foil">Copper foil</button><button data-v="fused">Kiln fused</button></div>
 <div id="foilbox" class="gap"><label for="p-gap">Gap between pieces for foil</label><input type="text" id="p-gap"></div>
@@ -8546,7 +8546,7 @@ const E = makeEngine(), $ = i => document.getElementById(i), cv = $('cv'), cx = 
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 
 /* ---------- state ---------- */
-const P0 = { w: 24, h: 16, lock: true, shape: 'rect', resize: 'detail', simple: 45, colors: 12, smooth: 45, join: 'foil', gap: 1 / 32, minW: .5, maxLen: 11, holes: false, crop: { x: 0, y: 0, w: 1, h: 1 }, turn: 0, tilt: 0, space: .25, margin: .25, units: 'in', kerf: 0, machine: 'wazer', sheetline: false, autolock: true, green: true, stock: '', faint: 50, close: 2, mark: 3 };
+const P0 = { w: 24, h: 16, lock: true, shape: 'rect', resize: 'detail', simple: 45, colors: 12, smooth: 45, join: 'foil', gap: 1 / 32, minW: .5, maxLen: 11, holes: false, crop: { x: 0, y: 0, w: 1, h: 1 }, turn: 0, tilt: 0, space: .25, margin: .25, units: 'in', kerf: 0, machine: 'wazer', sheetline: false, keepEdits: false, green: true, stock: '', faint: 50, close: 2, mark: 3 };
 // WAZER Desktop and Pro both cut 12 x 18 in on a 13 x 19 in bed (wazer.com tech specs). Its WAM software offsets for the jet, takes one layer and assumes inches.
 const BED = [18, 12], wazer = () => P.machine === 'wazer', inMm = () => P.units === 'mm' && !wazer();
 const onBed = (w, h) => !wazer() || (Math.max(w, h) <= BED[0] + .001 && Math.min(w, h) <= BED[1] + .001);
@@ -8620,7 +8620,7 @@ function busy(t) { $('busy').hidden = !t; if (t) $('busy').textContent = t; }
 const snap = (p = P) => JSON.stringify({ P: p, G, g, cur, edited });
 let madeWith = null, rev = 0; // settings behind the pieces on screen; rev counts edits
 function keep() { if (!g) return; undo.push(snap(madeWith || P)); if (undo.length > 40) undo.shift(); redo = []; }
-const prefs = () => ({ autolock: P.autolock, green: P.green, units: P.units, sheetline: P.sheetline, machine: P.machine });
+const prefs = () => ({ keepEdits: P.keepEdits, green: P.green, units: P.units, sheetline: P.sheetline, machine: P.machine });
 function restore(s) { const o = JSON.parse(s); P = { ...o.P, ...prefs() }; if (g && (g.W !== o.g.W || g.H !== o.g.H)) cams.design = null; G = o.G; g = o.g; cur = Math.min(o.cur, G.length - 1); edited = o.edited; sel.clear(); genId++; changed(true); syncUI(); }
 function step(from, to) { if (!from.length || !g) return; to.push(snap()); restore(from.pop()); }
 
@@ -8644,7 +8644,7 @@ async function generate(fresh) { // fresh: a new photo, so nothing is carried ov
     for (const x of old) if (x.own && !G.includes(x)) G.push(x); const ready = G.length, taken = new Set(), pick = r.colors.map(c => { const l = lab(c); let m = -1, b = 16; for (let i = 0; i < ready; i++) { const q = lab(hexRgb(G[i].color)), d = Math.hypot(l[0] - q[0], l[1] - q[1], l[2] - q[2]); if (d < b && !(taken.has(i) && d > 9)) { b = d; m = i; } } if (m >= 0) { taken.add(m); return m; } G.push(newGlass(rgbHex(c))); return G.length - 1; });
     const keptSet = new Set(kept); for (const f in g.faces) { const F = g.faces[f]; if (keptSet.has(+f)) { F.g = to[prev.faces[f].g]; if (same && prev.faces[f].pl) F.pl = { ...prev.faces[f].pl }; } else F.g = pick[F.g] ?? 0; }
     matchStock(); names(); cur = Math.min(cur, G.length - 1); sel.clear(); edited = kept.length > 0; changed(true); syncUI(); if (sized) fit();
-    if (lost) toast(`${lost} protected ${lost === 1 ? 'piece' : 'pieces'} could not stay, because ${lost === 1 ? 'it is' : 'they are'} now outside the panel or across its edge. Undo brings ${lost === 1 ? 'it' : 'them'} back.`); else if (kept.length) toast(`Reworked around ${kept.length} protected ${kept.length === 1 ? 'piece' : 'pieces'}.`); else if (had) toast('Pieces remade. Undo brings your edits back.');
+    if (lost) toast(`${lost} protected ${lost === 1 ? 'piece' : 'pieces'} could not stay, because ${lost === 1 ? 'it is' : 'they are'} now outside the panel or across its edge. Undo brings ${lost === 1 ? 'it' : 'them'} back.`); else if (kept.length) toast(`Reworked around ${kept.length} protected ${kept.length === 1 ? 'piece' : 'pieces'}.`); else if (had) toast('Pieces remade without your edits. Undo brings them back. To keep pieces through a change like this, use Protect on them first.');
   } catch (e) { console.error(e); if (id === genId && madeWith) { if (fresh === true && before && before.img) { img = before.img; pat = before.pat; imgStamp++; } P = { ...madeWith, ...prefs() }; cams.design = null; syncUI(); fit(); } if (id === genId) toast('The pieces could not be remade: ' + e.message.split('\n')[0]); } finally { if (id === genId) busy(''); }
 }
 let gid = 1;
@@ -8856,7 +8856,7 @@ function doCut(s) {
 }
 
 /* ---------- protecting pieces ---------- */
-const guard = fs => { if (P.autolock) for (const f of fs) if (g.faces[f]) g.faces[f].lock = 1; };
+const guard = fs => { if (P.keepEdits) for (const f of fs) if (g.faces[f]) g.faces[f].lock = 1; };
 const locked = () => Object.keys(g.faces).filter(f => g.faces[f].lock);
 function setLock(fs, on) { act(() => { for (const f of fs) if (g.faces[f]) { if (on) g.faces[f].lock = 1; else delete g.faces[f].lock; } }, false); }
 
@@ -8921,7 +8921,7 @@ function lists() {
 }
 const LEN = { w: [.5, 96], h: [.5, 96], gap: [0, .25], minW: [.1, 4], maxLen: [2, 60], space: [0, 2], margin: [0, 3], kerf: [0, .15] };
 function syncUI() {
-  for (const k in LEN) $('p-' + k).value = k === 'kerf' && !P.kerf ? '0' : fmt(P[k]); for (const k of ['simple', 'colors', 'smooth', 'shape', 'units', 'machine', 'stock', 'faint', 'close', 'mark']) $('p-' + k).value = P[k]; for (const k of ['lock', 'holes', 'sheetline', 'autolock', 'green']) $('p-' + k).checked = P[k];
+  for (const k in LEN) $('p-' + k).value = k === 'kerf' && !P.kerf ? '0' : fmt(P[k]); for (const k of ['simple', 'colors', 'smooth', 'shape', 'units', 'machine', 'stock', 'faint', 'close', 'mark']) $('p-' + k).value = P[k]; for (const k of ['lock', 'holes', 'sheetline', 'keepEdits', 'green']) $('p-' + k).checked = P[k];
   for (const [id, v] of [['s-join', P.join], ['s-resize', P.resize], ['s-util', G[cur] && G[cur].util ? 'save' : 'art']]) for (const b of $(id).children) b.setAttribute('aria-pressed', b.dataset.v === v);
   $('look-photo').hidden = pat; $('look-pattern').hidden = !pat; $('b-crop').textContent = pat ? 'Crop or straighten the pattern' : 'Crop or straighten the photo'; $('p-instock').checked = P.stock === 'have'; $('foilbox').hidden = P.join !== 'foil'; $('unitbox').hidden = $('linebox').hidden = wazer(); $('machnote').hidden = !wazer(); $('machnote').textContent = `It cuts an area of ${BED[0]}" by ${BED[1]}". Files are in inches, as its WAM software expects.`;
   $('kerfnote').textContent = wazer() ? 'Leave at 0. Choose the Outside cut path in WAM, and it allows for the jet.' : "Leave at 0 if the waterjet's own software allows for it, as most do."; $('o-colors').textContent = P.colors; const s = G[cur];
@@ -8963,7 +8963,7 @@ for (const k in LEN) $('p-' + k).onchange = e => {
   act(() => { P[k] = v; if (k !== 'kerf') clearPl(); }, true);
 };
 for (const k of ['simple', 'colors', 'smooth', 'faint', 'close', 'mark']) $('p-' + k).oninput = e => { P[k] = +e.target.value; $('o-colors').textContent = P.colors; later(); };
-$('p-shape').onchange = e => { P.shape = e.target.value; generate(); }; $('p-lock').onchange = e => { P.lock = e.target.checked; if (P.lock) { P.h = P.w * ratio(); capSize(); cams.design = null; generate().then(fit); } syncUI(); }; $('p-holes').onchange = e => { P.holes = e.target.checked; later(); }; $('p-units').onchange = e => { P.units = e.target.value; }; $('p-autolock').onchange = e => { P.autolock = e.target.checked; }; $('p-green').onchange = e => { P.green = e.target.checked; draw(); }; $('l-all').onclick = () => setLock(Object.keys(g.faces), true); $('l-none').onclick = () => setLock(Object.keys(g.faces), false);
+$('p-shape').onchange = e => { P.shape = e.target.value; generate(); }; $('p-lock').onchange = e => { P.lock = e.target.checked; if (P.lock) { P.h = P.w * ratio(); capSize(); cams.design = null; generate().then(fit); } syncUI(); }; $('p-holes').onchange = e => { P.holes = e.target.checked; later(); }; $('p-units').onchange = e => { P.units = e.target.value; }; $('p-keepEdits').onchange = e => { P.keepEdits = e.target.checked; }; $('p-green').onchange = e => { P.green = e.target.checked; draw(); }; $('l-all').onclick = () => setLock(Object.keys(g.faces), true); $('l-none').onclick = () => setLock(Object.keys(g.faces), false);
 $('p-machine').onchange = e => { P.machine = e.target.value; syncUI(); };
 $('p-sheetline').onchange = e => { P.sheetline = e.target.checked; };
 $('s-resize').onclick = e => { const v = e.target.dataset.v; if (v) { P.resize = v; syncUI(); } }; $('s-join').onclick = e => { const v = e.target.dataset.v; if (v && v !== P.join) act(() => { P.join = v; clearPl(); }); };
@@ -9184,7 +9184,7 @@ async function openProject(f) { try { toast('Project opened.' + await load(JSON.
 async function load(o) {
   if (o.app !== 'stained-glass-cutter' || !o.g || !/^data:image\//.test(o.img)) throw new Error('not a project'); const im = await loadImg(o.img), ph = {}; for (const k in o.photos) if (/^data:image\//.test(o.photos[k])) { const i = await loadImg(o.photos[k]), c = document.createElement('canvas'); c.width = i.width; c.height = i.height; c.getContext('2d').drawImage(i, 0, 0); const s = o.G.find(x => Object.values(x.photos).includes(k)); ph[k] = { c, k: i.width / s.sw }; }
   if (!E.sound(o.g, E.build(o.g))) throw new Error('damaged'); for (const x of o.G) if (!/^#[0-9a-f]{6}$/i.test(x.color)) x.color = '#888888';
-  genId++; setImage(im, !!o.pat); imgStamp++; photos = o.photos; imgs = ph; P = { ...P0, ...o.P }; if (o.P.zoom) { const a = P.w / P.h, i = img.width / img.height, w = Math.min(1, a / i) / o.P.zoom, h = Math.min(1, i / a) / o.P.zoom; P.crop = { x: (1 - w) * o.P.cx, y: (1 - h) * o.P.cy, w, h }; delete P.zoom; delete P.cx; delete P.cy; } G = o.G; g = o.g; edited = !!o.edited; cur = 0; undo = []; redo = []; sel.clear(); for (const k in cams) cams[k] = null; view = 'design'; changed(true); syncUI(); fit(); return refit(!o.P.machine);
+  genId++; setImage(im, !!o.pat); imgStamp++; photos = o.photos; imgs = ph; P = { ...P0, ...o.P }; delete P.autolock; if (o.P.zoom) { const a = P.w / P.h, i = img.width / img.height, w = Math.min(1, a / i) / o.P.zoom, h = Math.min(1, i / a) / o.P.zoom; P.crop = { x: (1 - w) * o.P.cx, y: (1 - h) * o.P.cy, w, h }; delete P.zoom; delete P.cx; delete P.cy; } G = o.G; g = o.g; edited = !!o.edited; cur = 0; undo = []; redo = []; sel.clear(); for (const k in cams) cams[k] = null; view = 'design'; changed(true); syncUI(); fit(); return refit(!o.P.machine);
 }
 /* remembered in this browser */
 const idb = () => new Promise((ok, no) => { const r = indexedDB.open('stained-glass', 1); r.onupgradeneeded = () => r.result.createObjectStore('p'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
